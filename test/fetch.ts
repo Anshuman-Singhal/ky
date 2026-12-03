@@ -530,6 +530,38 @@ test('a late response from a timed-out attempt does not cancel the active retry'
 	t.is(cancellations, 1);
 });
 
+test.serial('retries after a timeout with a fresh signal when the global Request is subclassed', async t => {
+	const OriginalRequest = globalThis.Request;
+
+	try {
+		// `@hono/node-server` replaces the global Request with a subclass, while `clone()` still returns the runtime's own class, so the retried request kept the aborted signal.
+		globalThis.Request = class extends OriginalRequest {};
+
+		let attempts = 0;
+		const api = ky.create({
+			timeout: 50,
+			retry: {limit: 1, retryOnTimeout: true, delay: () => 0},
+			async fetch(request) {
+				attempts++;
+				request.signal.throwIfAborted();
+				if (attempts > 1) {
+					return new Response('ok');
+				}
+
+				// The first attempt hangs until Ky's timeout aborts it.
+				return new Promise<never>(() => {
+					void 0;
+				});
+			},
+		});
+
+		t.is(await api('https://example.com').text(), 'ok');
+		t.is(attempts, 2);
+	} finally {
+		globalThis.Request = OriginalRequest;
+	}
+});
+
 test('a response returned before fetch timeout remains readable', async t => {
 	let cancelled = false;
 	const response = await ky(fixture, {

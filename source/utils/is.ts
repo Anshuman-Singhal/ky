@@ -17,6 +17,10 @@ export const isError = (value: unknown): value is Error =>
 export const isRequest = (value: unknown): value is Request =>
 	value instanceof globalThis.Request || objectToString.call(value) === '[object Request]';
 
+// A real `Request`, as opposed to a plain object only stamped with the tag. The runtime's own class fails `instanceof` when the global `Request` is a subclass, and `clone()` returns that class, so the brand is checked as well. A stamped object is not a real request: the `Request` constructor cannot copy it, so it must keep being passed through as-is.
+export const isRealRequest = (value: unknown): value is Request =>
+	isRequest(value) && !Object.hasOwn(value, Symbol.toStringTag);
+
 // Accepted custom responses are treated as full Responses throughout Ky.
 // If a custom fetch returns one, it must behave like a Response for cloning,
 // body consumption, `json()` decoration, and any enabled stream features.

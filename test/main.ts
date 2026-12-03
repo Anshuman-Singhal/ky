@@ -3567,6 +3567,22 @@ test('supports Request instance as input', async t => {
 	t.is(await ky(inputRequest).text(), inputRequest.method);
 });
 
+test.serial('accepts a cloned Request as input when the global Request is subclassed', async t => {
+	const OriginalRequest = globalThis.Request;
+
+	try {
+		// `@hono/node-server` replaces the global Request with a subclass, while `clone()` still returns the runtime's own class.
+		globalThis.Request = class extends OriginalRequest {};
+
+		const response = await ky(new OriginalRequest('https://example.com').clone(), {
+			fetch: async () => new Response('ok'),
+		}).text();
+		t.is(response, 'ok');
+	} finally {
+		globalThis.Request = OriginalRequest;
+	}
+});
+
 test('throws when input is not a string, URL, or Request', async t => {
 	// @ts-expect-error
 	await t.throwsAsync(ky.get(0), {
